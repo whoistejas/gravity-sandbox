@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gravity Sandbox | Interactive N-Body Cosmic Simulation</title>
+  
+  <!-- SEO Meta Tags -->
+  <meta name="description" content="Explore gravity, orbits, and general relativity in this beautiful, interactive N-body physics sandbox. Bend spacetime grid mesh, launch stars, merge planets, and simulate galaxy collisions.">
+  <meta name="keywords" content="gravity simulation, physics sandbox, n-body solver, spacetime grid warping, interactive physics, javascript canvas simulation, space sandbox, general relativity visualizer">
+  <meta name="author" content="Antigravity Team">
+  
+  <!-- Modern Typography and Icons -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Simulation Fullscreen Canvas -->
+  <div id="canvas-container">
+    <canvas id="simulation-canvas"></canvas>
+  </div>
+
+  <!-- Realtime Toast Notifications -->
+  <div id="toast-box" class="toast-container"></div>
+
+  <!-- UI Layout Control Overlay -->
+  <div class="ui-overlay">
+    
+    <!-- 1. Screen Header Panel -->
+    <header class="glass-panel interactive" id="simulation-header">
+      <div class="brand">
+        <h1>GRAVITY SANDBOX</h1>
+        <span>V2.5</span>
+      </div>
+
+      <!-- Realtime Engine Stats -->
+      <div class="stats-bar">
+        <div class="stat-item">
+          <span class="stat-val" id="fps-val">60 FPS</span>
+          <span class="stat-lbl">Engine Ticker</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-val" id="count-val">0</span>
+          <span class="stat-lbl">Active Bodies</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-val" id="mass-total-val">0</span>
+          <span class="stat-lbl">Total Mass (kg)</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. Left Side Controls Menu -->
+    <aside class="sidebar interactive" id="controls-sidebar">
+      
+      <!-- Card A: Simulation & Physics Engine Settings -->
+      <section class="glass-panel section-card" id="card-sim-settings">
+        <div class="section-title collapsible-trigger" id="title-sim-settings">
+          <i class="fas fa-sliders-h"></i> Simulation Controls
+          <i class="fas fa-chevron-down collapse-icon"></i>
+        </div>
+        <div class="collapsible-content">
+          <!-- Play / Pause Buttons -->
+          <div class="btn-group-3">
+            <button class="btn btn-primary" id="play-pause" title="Play or Pause physics ticks">
+              <i class="fas fa-pause"></i> Pause
+            </button>
+            <button class="btn" id="step-frame" title="Step one frame forward">
+              <i class="fas fa-forward-step"></i> Step
+            </button>
+            <button class="btn btn-danger" id="clear-all" title="Remove all active bodies">
+              <i class="fas fa-trash-alt"></i> Clear
+            </button>
+          </div>
+
+          <!-- Speed Delta Slider -->
+          <div class="slider-container">
+            <div class="control-row">
+              <span class="control-label">Simulation Speed (dt)</span>
+              <span class="control-value" id="dt-val">1.00</span>
+            </div>
+            <input type="range" id="dt-slider" min="0.0" max="4.0" step="0.05" value="1.0">
+          </div>
+
+          <!-- Gravitational Constant G Slider -->
+          <div class="slider-container">
+            <div class="control-row">
+              <span class="control-label">Gravity Strength (G)</span>
+              <span class="control-value" id="g-val">0.2</span>
+            </div>
+            <input type="range" id="g-slider" min="0.02" max="1.5" step="0.01" value="0.2">
+          </div>
+
+          <!-- Zoom Slider -->
+          <div class="slider-container">
+            <div class="control-row">
+              <span class="control-label">Camera Zoom</span>
+              <span class="control-value" id="zoom-val">1.0</span>
+            </div>
+            <input type="range" id="zoom-slider" min="0.05" max="5.0" step="0.05" value="1.0">
+          </div>
+        </div>
+      </section>
+
+      <!-- Card B: Active Workspace Tools -->
+      <section class="glass-panel section-card" id="card-workspace-tools">
+        <div class="section-title collapsible-trigger" id="title-workspace-tools">
+          <i class="fas fa-tools"></i> Interaction Tools
+          <i class="fas fa-chevron-down collapse-icon"></i>
+        </div>
+        <div class="collapsible-content">
+          <div class="tool-grid">
+            <button class="tool-btn active" data-tool="launch" id="btn-tool-launch" title="Launch custom objects by dragging vectors">
+              <i class="fas fa-rocket"></i>
+              Launch Body
+            </button>
+            <button class="tool-btn" data-tool="orbital_ring" id="btn-tool-ring" title="Spawn stable rings of asteroid debris around clicked mass">
+              <i class="fas fa-ring"></i>
+              Orbital Belt
+            </button>
+            <button class="tool-btn" data-tool="select" id="btn-tool-select" title="Click on bodies to follow, lock, or modify in Inspector">
+              <i class="fas fa-hand-pointer"></i>
+              Inspect/Lock
+            </button>
+            <button class="tool-btn" data-tool="pan" id="btn-tool-pan" title="Drag to slide coordinates around the viewport">
+              <i class="fas fa-arrows-alt"></i>
+              Pan Camera
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card C: Custom Body Creator -->
+      <section class="glass-panel section-card" id="card-body-creator">
+        <div class="section-title collapsible-trigger" id="title-body-creator">
+          <i class="fas fa-plus-circle"></i> Celestial Presets
+          <i class="fas fa-chevron-down collapse-icon"></i>
+        </div>
+        <div class="collapsible-content">
+          <!-- Preset selector list -->
+          <div class="preset-list" id="preset-bodies-list">
+            
+            <div class="preset-card" data-type="asteroid" data-mass="5" data-radius="4.5" data-color="#78716c">
+              <div class="preset-icon" style="color: #78716c"><i class="fas fa-cubes"></i></div>
+              <div class="preset-info">
+                <span class="preset-name">Asteroid</span>
+                <span class="preset-desc">Mass: 5 | R: 4.5</span>
+              </div>
+            </div>
+
+            <div class="preset-card" data-type="moon" data-mass="15" data-radius="6.5" data-color="#d6d3d1">
+              <div class="preset-icon" style="color: #d6d3d1"><i class="fas fa-moon"></i></div>
+              <div class="preset-info">
+                <span class="preset-name">Moon</span>
+                <span class="preset-desc">Mass: 15 | R: 6.5</span>
+              </div>
+            </div>
+
+            <div class="preset-card active" data-type="planet" data-mass="450" data-radius="11.5" data-color="#00f2fe">
+              <div class="preset-icon" style="color: #00f2fe"><i class="fas fa-globe"></i></div>
+              <div class="preset-info">
+                <span class="preset-name">Planet (Earth-like)</span>
+                <span class="preset-desc">Mass: 450 | R: 11.5</span>
+              </div>
+            </div>
+
+            <div class="preset-card" data-type="gas_giant" data-mass="2800" data-radius="22.0" data-color="#a855f7">
+              <div class="preset-icon" style="color: #a855f7"><i class="fas fa-globe-europe"></i></div>
+              <div class="preset-info">
+                <span class="preset-name">Gas Giant</span>
+                <span class="preset-desc">Mass: 2.8k | R: 22.0</span>
+              </div>
+            </div>
+
+            <div class="preset-card" data-type="star" data-mass="60000" data-radius="38.0" data-color="#f59e0b">
+              <div class="preset-icon" style="color: #f59e0b"><i class="fas fa-sun"></i></div>
+              <div class="preset-info">
+                <span class="preset-name">Glowing Star</span>
+                <span class="preset-desc">Mass: 60k | R: 38.0</span>
+              </div>
+            </div>
+
+            <div class="preset-card" data-type="neutron_star" data-mass="110000" data-radius="14.0" data-color="#00ffff">
+              <div class="preset-icon" style="color: #00f2fe"><i class="fas fa-atom"></i></div>
+              <div class="preset-info">
+                <span class="preset-name">Neutron Star (Pulsar)</span>
+                <span class="preset-desc">Mass: 110k | R: 14.0</span>
+              </div>
+            </div>
+
+            <div class="preset-card" data-type="black_hole" data-mass="180000" data-radius="22.0" data-color="#ff007f">
+              <div class="preset-icon" style="color: #ff007f"><i class="fas fa-circle-notch"></i></div>
+              <div class="preset-info">
+                <span class="preset-name">Black Hole</span>
+                <span class="preset-desc">Mass: 180k | R: 22.0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fine-tuner customization -->
+          <div class="slider-container">
+            <div class="control-row">
+              <span class="control-label">Custom Mass Tuning</span>
+              <span class="control-value" id="mass-val">450</span>
+            </div>
+            <input type="range" id="mass-slider" min="1" max="250000" step="10" value="450">
+          </div>
+
+          <div class="slider-container">
+            <div class="control-row">
+              <span class="control-label">Custom Radius Tuning</span>
+              <span class="control-value" id="radius-val">11.5</span>
+            </div>
+            <input type="range" id="radius-slider" min="1.0" max="150" step="0.5" value="11.5">
+          </div>
+
+          <div class="control-row">
+            <span class="control-label">Infinite Inertia (Static)</span>
+            <label class="styled-checkbox">
+              <input type="checkbox" id="chk-static">
+              <div class="checkbox-box"></div>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card D: Collisions & Graphics Toggles -->
+      <section class="glass-panel section-card" id="card-graphics-toggles">
+        <div class="section-title collapsible-trigger" id="title-graphics-toggles">
+          <i class="fas fa-eye"></i> Graphics & Physics Settings
+          <i class="fas fa-chevron-down collapse-icon"></i>
+        </div>
+        <div class="collapsible-content">
+          <!-- Collision mode selector -->
+          <div class="control-row">
+            <span class="control-label">Collision Type</span>
+          </div>
+          <div class="btn-group-3">
+            <button class="btn collision-btn active" data-mode="merge" title="Bodies coalesce into larger planets">Merge</button>
+            <button class="btn collision-btn" data-mode="bounce" title="Elastic physics collisions">Bounce</button>
+            <button class="btn collision-btn" data-mode="shatter" title="Explodes into orbital debris chunks">Shatter</button>
+          </div>
+
+          <hr style="border: 0; border-top: 1px solid rgba(255,255,255,0.05);">
+
+          <!-- Vector and Grid switches -->
+          <div class="toggle-item">
+            <span class="control-label">Spacetime Coordinate Grid</span>
+            <label class="switch">
+              <input type="checkbox" id="toggle-grid" checked>
+              <span class="slider-switch"></span>
+            </label>
+          </div>
+
+          <div class="toggle-item">
+            <span class="control-label">Celestial Orbital Trails</span>
+            <label class="switch">
+              <input type="checkbox" id="toggle-trails" checked>
+              <span class="slider-switch"></span>
+            </label>
+          </div>
+
+          <div class="toggle-item">
+            <span class="control-label">Gravitational Force Lines</span>
+            <label class="switch">
+              <input type="checkbox" id="toggle-force">
+              <span class="slider-switch"></span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card E: System Presets Library -->
+      <section class="glass-panel section-card" id="card-presets-library">
+        <div class="section-title collapsible-trigger" id="title-presets-library">
+          <i class="fas fa-book-open"></i> Cosmic Scenarios
+          <i class="fas fa-chevron-down collapse-icon"></i>
+        </div>
+        <div class="collapsible-content">
+          <div class="library-grid">
+            
+            <div class="lib-card" data-scenario="solar_system" id="scen-solar-sys" title="Spawn stable orbits with Sun, Earth, Moon, Mars, Jupiter">
+              <span class="lib-title">Solar System</span>
+              <span class="lib-desc">Stable orbital solar arrangement with moon dynamics.</span>
+            </div>
+
+            <div class="lib-card" data-scenario="binary_star" id="scen-binary-star" title="Two stars dancing around their barycenter">
+              <span class="lib-title">Binary Stars</span>
+              <span class="lib-desc">Two massive bodies orbiting a shared central barycenter.</span>
+            </div>
+
+            <div class="lib-card" data-scenario="lagrange" id="scen-lagrange" title="Stable three-body system in circular orbits">
+              <span class="lib-title">Lagrange Points</span>
+              <span class="lib-desc">Trojan asteroids orbiting stable L4/L5 gravity pockets.</span>
+            </div>
+
+            <div class="lib-card" data-scenario="galaxy_collision" id="scen-gal-col" title="Collision arms of thousands of stars!">
+              <span class="lib-title">Galaxy Collision</span>
+              <span class="lib-desc">Two black holes colliding with spiraling stellar clusters.</span>
+            </div>
+
+            <div class="lib-card" data-scenario="black_hole_eater" id="scen-bh-eater" title="Devour planets and stars">
+              <span class="lib-title">Abyss Devourer</span>
+              <span class="lib-desc">Supermassive black hole pulling and ripping outer stars.</span>
+            </div>
+
+            <div class="lib-card" data-scenario="three_body" id="scen-three-body" title="Chaotic dancer orbits">
+              <span class="lib-title">Chaotic Dancers</span>
+              <span class="lib-desc">A highly chaotic, self-disrupting three-body choreography.</span>
+            </div>
+
+          </div>
+        </div>
+      </section>
+      
+    </aside>
+
+    <!-- 3. Bottom inspector panel overlay -->
+    <footer class="glass-panel inspector-panel interactive" id="inspector">
+      <div class="inspector-intro">Click on a celestial body to inspect its gravity features</div>
+    </footer>
+
+  </div>
+
+  <!-- Bootstrapping App Module -->
+  <script type="module">
+    import { GravityApp } from './js/app.js';
+    // Instantiate immediately since module scripts are deferred by default and execute after DOM parsing
+    window.sandboxApp = new GravityApp();
+  </script>
+</body>
+</html>
